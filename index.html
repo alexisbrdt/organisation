@@ -7,42 +7,42 @@
 <meta name="apple-mobile-web-app-title" content="Émeraude">
 <title>Organisation Émeraude</title>
 <style>
-:root{--v:#0b7a5a;--bg:#f2f5f4;--c:#fff;--t:#1b2b27;--g:#6b7c77;--r:#d6453d;--o:#e08a1e}
+:root{--v:#4a4540;--j:#f5e400;--jp:#fdf8b8;--bg:#fbf9e6;--c:#fff;--t:#2b2723;--g:#6f6a63;--r:#d6453d;--o:#e08a1e}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:84px}
-header{background:var(--v);color:#fff;padding:env(safe-area-inset-top) 16px 12px}
+header{background:var(--j);color:#4a4540;padding:env(safe-area-inset-top) 16px 12px}
 header h1{margin:10px 0 2px;font-size:20px}
-header small{opacity:.85}
-.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #dde;padding-bottom:env(safe-area-inset-bottom)}
+header small{opacity:.8}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e5e0c0;padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{flex:1;border:0;background:none;padding:12px 2px;font-size:12px;color:var(--g)}
-.tabs button.on{color:var(--v);font-weight:700}
+.tabs button.on{color:#4a4540;font-weight:700;box-shadow:inset 0 3px 0 var(--j)}
 section{display:none;padding:12px}
 section.on{display:block}
 .card{background:var(--c);border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
 .card h3{margin:0 0 8px;font-size:15px;color:var(--v)}
-.task{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eef}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eee9c8}
 .task:last-child{border:0}
 .task input[type=checkbox]{width:22px;height:22px;margin-top:2px}
 .task .tt{flex:1}
 .task .m,.m{font-size:12px;color:var(--g)}
 .p1{border-left:4px solid var(--r);padding-left:8px}
 .p2{border-left:4px solid var(--o);padding-left:8px}
-.p3{border-left:4px solid #9bb;padding-left:8px}
-.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#e3efec;color:var(--v);margin-right:4px}
+.p3{border-left:4px solid #b9b49a;padding-left:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--jp);color:var(--v);margin-right:4px}
 .urg{background:#fde5e3;color:var(--r)}
-input,select,textarea{width:100%;padding:10px;border:1px solid #cdd;border-radius:9px;font-size:16px;margin:4px 0;background:#fff}
+input,select,textarea{width:100%;padding:10px;border:1px solid #d8d3b0;border-radius:9px;font-size:16px;margin:4px 0;background:#fff}
 button.b{background:var(--v);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:15px;margin:4px 4px 4px 0}
-button.s{background:#e3efec;color:var(--v)}
+button.s{background:var(--jp);color:var(--v)}
 button.d{background:#fde5e3;color:var(--r)}
 .row{display:flex;gap:6px}
 .row>*{flex:1}
 .kan{display:flex;gap:8px;overflow-x:auto}
-.kan>div{min-width:78%;background:#e8eeec;border-radius:12px;padding:8px}
+.kan>div{min-width:78%;background:#f1eecf;border-radius:12px;padding:8px}
 .kan h4{margin:2px 0 8px}
-.slot{padding:6px 8px;background:#e3efec;border-radius:8px;margin:4px 0;font-size:14px}
+.slot{padding:6px 8px;background:var(--jp);border-radius:8px;margin:4px 0;font-size:14px}
 .pause{background:#eee;color:var(--g)}
 .rdv{background:#e4ecfb}
-.fab{position:fixed;right:16px;bottom:78px;width:56px;height:56px;border-radius:28px;background:var(--v);color:#fff;border:0;font-size:30px;box-shadow:0 3px 8px #0004}
+.fab{position:fixed;right:16px;bottom:78px;width:56px;height:56px;border-radius:28px;background:var(--j);color:#4a4540;border:0;font-size:30px;box-shadow:0 3px 8px #0004}
 .mod{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:9}
 .mod.on{display:flex}
 .mod>div{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
@@ -83,7 +83,13 @@ const RECUR=[
  {t:"Bilan de la semaine",c:"Administratif",f:"hebdo",jours:[6]},
  {t:"Point mensuel administratif",c:"Administratif",f:"mensuel",jourMois:1}
 ];
-let S=JSON.parse(localStorage.getItem("emeraude")||"null")||{taches:[],rdv:[],recFaits:{},nid:1,reappro:[]};
+let S;
+try{S=JSON.parse(localStorage.getItem("emeraude")||"null")}catch(e){S=null}
+if(!S||typeof S!=="object")S={};
+S.taches=Array.isArray(S.taches)?S.taches:[];
+S.rdv=Array.isArray(S.rdv)?S.rdv:[];
+S.recFaits=S.recFaits||{};
+S.nid=S.nid||1;
 function save(){localStorage.setItem("emeraude",JSON.stringify(S))}
 const $=id=>document.getElementById(id);
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
