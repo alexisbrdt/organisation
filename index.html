@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Émeraude">
+<title>Organisation Émeraude</title>
+<style>
+:root{--v:#0b7a5a;--bg:#f2f5f4;--c:#fff;--t:#1b2b27;--g:#6b7c77;--r:#d6453d;--o:#e08a1e}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--t);padding-bottom:84px}
+header{background:var(--v);color:#fff;padding:env(safe-area-inset-top) 16px 12px}
+header h1{margin:10px 0 2px;font-size:20px}
+header small{opacity:.85}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #dde;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;border:0;background:none;padding:12px 2px;font-size:12px;color:var(--g)}
+.tabs button.on{color:var(--v);font-weight:700}
+section{display:none;padding:12px}
+section.on{display:block}
+.card{background:var(--c);border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--v)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eef}
+.task:last-child{border:0}
+.task input[type=checkbox]{width:22px;height:22px;margin-top:2px}
+.task .tt{flex:1}
+.task .m,.m{font-size:12px;color:var(--g)}
+.p1{border-left:4px solid var(--r);padding-left:8px}
+.p2{border-left:4px solid var(--o);padding-left:8px}
+.p3{border-left:4px solid #9bb;padding-left:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#e3efec;color:var(--v);margin-right:4px}
+.urg{background:#fde5e3;color:var(--r)}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cdd;border-radius:9px;font-size:16px;margin:4px 0;background:#fff}
+button.b{background:var(--v);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:15px;margin:4px 4px 4px 0}
+button.s{background:#e3efec;color:var(--v)}
+button.d{background:#fde5e3;color:var(--r)}
+.row{display:flex;gap:6px}
+.row>*{flex:1}
+.kan{display:flex;gap:8px;overflow-x:auto}
+.kan>div{min-width:78%;background:#e8eeec;border-radius:12px;padding:8px}
+.kan h4{margin:2px 0 8px}
+.slot{padding:6px 8px;background:#e3efec;border-radius:8px;margin:4px 0;font-size:14px}
+.pause{background:#eee;color:var(--g)}
+.rdv{background:#e4ecfb}
+.fab{position:fixed;right:16px;bottom:78px;width:56px;height:56px;border-radius:28px;background:var(--v);color:#fff;border:0;font-size:30px;box-shadow:0 3px 8px #0004}
+.mod{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:9}
+.mod.on{display:flex}
+.mod>div{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+.sub{margin-left:32px;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>Espace Émeraude</h1><small id="date"></small></header>
+
+<section id="accueil" class="on"></section>
+<section id="taches"></section>
+<section id="agenda"></section>
+<section id="mails"></section>
+<section id="reglages"></section>
+
+<button class="fab" onclick="ouvrirTache()">+</button>
+
+<nav class="tabs">
+<button class="on" data-s="accueil">Accueil</button>
+<button data-s="taches">Tâches</button>
+<button data-s="agenda">Agenda</button>
+<button data-s="mails">Mails</button>
+<button data-s="reglages">Réglages</button>
+</nav>
+
+<div class="mod" id="mod"><div id="modc"></div></div>
+
+<script>
+// ---------- Données ----------
+const HOR={1:[["08:30","12:30"],["14:00","18:30"]],2:[],3:[["08:30","12:30"],["14:00","17:00"]],4:[["09:30","12:30"],["14:00","18:30"]],5:[["09:30","12:30"],["14:00","18:30"]],6:[["08:30","12:30"],["14:00","18:30"]],0:[]};
+const JN=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
+const CATS=["Clients","Administratif","Fournisseurs","Autre"];
+const RECUR=[
+ {t:"Ouverture du magasin",c:"Autre",f:"quotidien",jours:[1,3,4,5,6],h:"08:30"},
+ {t:"Fermeture / caisse",c:"Administratif",f:"quotidien",jours:[1,3,4,5,6],h:"18:00"},
+ {t:"Contrôles / vérifications",c:"Autre",f:"hebdo",jours:[1]},
+ {t:"Commande / réassort",c:"Fournisseurs",f:"hebdo",jours:[3]},
+ {t:"Bilan de la semaine",c:"Administratif",f:"hebdo",jours:[6]},
+ {t:"Point mensuel administratif",c:"Administratif",f:"mensuel",jourMois:1}
+];
+let S=JSON.parse(localStorage.getItem("emeraude")||"null")||{taches:[],rdv:[],recFaits:{},nid:1,reappro:[]};
+function save(){localStorage.setItem("emeraude",JSON.stringify(S))}
+const $=id=>document.getElementById(id);
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const aujourd=()=>ymd(new Date());
+const hm=s=>{const[a,b]=s.split(":");return +a*60+ +b};
+const fm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&","<":"<",">":">",'"':"""}[c]));
+
+// ---------- Navigation ----------
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll(".tabs button,section").forEach(e=>e.classList.remove("on"));
+ b.classList.add("on");$(b.dataset.s).classList.add("on");rendu();
+});
+function rendu(){accueil();taches();agenda();mails();reglages();
+ $("date").textContent=JN[new Date().getDay()]+" "+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}
+
+// ---------- Tâches ----------
+const PRI=["","Haute","Moyenne","Basse"];
+function tacheHTML(t){
+ const subs=(t.subs||[]).map((s,i)=>`<div class="sub"><label><input type="checkbox" ${s.ok?"checked":""} onchange="togSub(${t.id},${i})"> ${esc(s.t)}</label></div>`).join("");
+ return `<div class="task p${t.p}"><input type="checkbox" ${t.statut=="fait"?"checked":""} onchange="togTache(${t.id})">
+ <div class="tt" onclick="ouvrirTache(${t.id})"><b>${esc(t.t)}</b><div class="m">
+ <span class="tag">${t.c}</span>${t.urgent?'<span class="tag urg">URGENT</span>':""}
+ ${t.ech?"📅 "+t.ech.split("-").reverse().join("/")+(t.heure?" "+t.heure:""):""}
+ ${t.rappel?" ⏰":""}${t.deleg?" 👤 à transmettre":""}${t.pj?" 📎":""}</div>
+ ${t.notes?`<div class="m">${esc(t.notes)}</div>`:""}</div></div>${subs}`;
+}
+function togTache(id){const t=S.taches.find(x=>x.id==id);t.statut=t.statut=="fait"?"afaire":"fait";save();rendu()}
+function togSub(id,i){const t=S.taches.find(x=>x.id==id);t.subs[i].ok=!t.subs[i].ok;save();rendu()}
+function triT(a,b){return (a.ech||"9")<(b.ech||"9")?-1:(a.ech||"9")>(b.ech||"9")?1:a.p-b.p}
+
+function taches(){
+ const v=localStorage.getItem("vue")||"melange";
+ const fcPrec=($("fc")&&$("fc").value)||"";
+ let h=`<div class="row"><select id="vue" onchange="localStorage.setItem('vue',this.value);rendu()">
+ <option value="melange">Vue mélangée</option><option value="liste">Liste simple</option><option value="kanban">Kanban</option></select>
+ <select id="fc" onchange="rendu()"><option value="">Toutes catégories</option>${CATS.map(c=>`<option>${c}</option>`).join("")}</select></div>`;
+ let L=S.taches.filter(t=>!fcPrec||t.c==fcPrec).sort(triT);
+ if(v=="kanban"||v=="melange"){
+  const col=(n,k)=>`<div><h4>${n}</h4>${L.filter(t=>t.statut==k).map(tacheHTML).join("")||'<div class="m">—</div>'}</div>`;
+  h+=`<div class="kan">${col("À faire","afaire")}${col("En cours","encours")}${col("Fait","fait")}</div>`;
+ }
+ if(v=="liste"||v=="melange"){
+  h+=`<div class="card"><h3>${v=="melange"?"Par échéance":"Toutes les tâches"}</h3>${L.filter(t=>t.statut!="fait").map(tacheHTML).join("")||"Aucune tâche."}</div>`;
+ }
+ $("taches").innerHTML=h;
+ $("vue").value=v;$("fc").value=fcPrec;
+}
+function ouvrirTache(id,pre){
+ const t=id?S.taches.find(x=>x.id==id):Object.assign({t:"",c:"Clients",p:2,statut:"afaire",ech:"",heure:"",notes:"",subs:[],rappel:"",deleg:false,pj:"",urgent:false},pre||{});
+ $("modc").innerHTML=`<h3>${id?"Modifier":"Nouvelle"} tâche</h3>
+ <div class="row"><input id="f_t" placeholder="Titre" value="${esc(t.t)}"><button class="b s" style="flex:0 0 52px" onclick="dicter('f_t')">🎤</button></div>
+ <div class="row"><select id="f_c">${CATS.map(c=>`<option ${c==t.c?"selected":""}>${c}</option>`).join("")}</select>
+ <select id="f_p"><option value="1" ${t.p==1?"selected":""}>Priorité haute</option><option value="2" ${t.p==2?"selected":""}>Moyenne</option><option value="3" ${t.p==3?"selected":""}>Basse</option></select></div>
+ <div class="row"><input type="date" id="f_e" value="${t.ech}"><input type="time" id="f_h" value="${t.heure}"></div>
+ <select id="f_s"><option value="afaire" ${t.statut=="afaire"?"selected":""}>À faire</option><option value="encours" ${t.statut=="encours"?"selected":""}>En cours</option><option value="fait" ${t.statut=="fait"?"selected":""}>Fait</option></select>
+ <label>Rappel</label><input type="datetime-local" id="f_r" value="${t.rappel}">
+ <textarea id="f_n" rows="3" placeholder="Notes">${esc(t.notes)}</textarea>
+ <textarea id="f_sub" rows="3" placeholder="Sous-tâches (une par ligne)">${(t.subs||[]).map(s=>s.t).join("\n")}</textarea>
+ <input id="f_pj" placeholder="Pièce jointe : nom du document ou lien" value="${esc(t.pj)}">
+ <label><input type="checkbox" id="f_u" style="width:auto" ${t.urgent?"checked":""}> Urgent</label><br>
+ <label><input type="checkbox" id="f_d" style="width:auto" ${t.deleg?"checked":""}> À déléguer (en direct ou par écrit)</label>
+ <div style="margin-top:10px"><button class="b" onclick="saveTache(${id||0})">Enregistrer</button>
+ <button class="b s" onclick="fermer()">Annuler</button>
+ ${id?`<button class="b d" onclick="supTache(${id})">Supprimer</button><button class="b s" onclick="fiche(${id})">Fiche à transmettre</button>`:""}</div>`;
+ $("mod").classList.add("on");
+}
+function fermer(){$("mod").classList.remove("on")}
+function saveTache(id){
+ const old=id?S.taches.find(x=>x.id==id):null;
+ const subsOld=old?old.subs:[];
+ const subs=$("f_sub").value.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>({t:s,ok:!!(subsOld.find(o=>o.t==s)||{}).ok}));
+ const o={t:$("f_t").value.trim()||"Sans titre",c:$("f_c").value,p:+$("f_p").value,ech:$("f_e").value,heure:$("f_h").value,statut:$("f_s").value,rappel:$("f_r").value,notes:$("f_n").value,subs,pj:$("f_pj").value,urgent:$("f_u").checked,deleg:$("f_d").checked};
+ if(old){
+  if(old.rappel!==o.rappel)old.pushR=false;
+  if(old.ech!==o.ech||old.heure!==o.heure){old.pushE=false;old.pushJ=false}
+  Object.assign(old,o);
+ }else{o.id=S.nid++;S.taches.push(o)}
+ save();programmerAlertes();fermer();rendu();
+}
+function supTache(id){if(confirm("Supprimer ?")){S.taches=S.taches.filter(t=>t.id!=id);save();fermer();rendu()}}
+function fiche(id){
+ const t=S.taches.find(x=>x.id==id);
+ $("modc").innerHTML=`<h3>Fiche à transmettre</h3><div class="card" style="border:1px dashed #999">
+ <b>${esc(t.t)}</b><br>Catégorie : ${t.c}<br>Priorité : ${PRI[t.p]}<br>Échéance : ${t.ech||"—"} ${t.heure||""}<br>
+ Notes : ${esc(t.notes)||"—"}<br>${(t.subs||[]).map(s=>"☐ "+esc(s.t)).join("<br>")}</div>
+ <p class="m">Montrez cet écran, recopiez-le à la main ou imprimez-le.</p>
+ <button class="b" onclick="window.print()">Imprimer</button><button class="b s" onclick="fermer()">Fermer</button>`;
+}
+function dicter(champ){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){alert("Dictée : utilisez le micro du clavier iPhone.");return}
+ const r=new R();r.lang="fr-FR";r.onresult=e=>{$(champ).value=e.results[0][0].transcript};r.start();
+}
+
+// ---------- Agenda & créneaux ----------
+function rdvDuJour(d){return S.rdv.filter(r=>r.date==d).sort((a,b)=>a.debut<b.debut?-1:1)}
+function creneauxLibres(d){
+ const dt=new Date(d+"T12:00");const plages=HOR[dt.getDay()]||[];
+ let libres=[];
+ plages.forEach(([a,b])=>{
+  let cur=hm(a);const fin=hm(b);
+  const occ=rdvDuJour(d).map(r=>[hm(r.debut),hm(r.fin)]).filter(([x,y])=>y>cur&&x<fin).sort((p,q)=>p[0]-q[0]);
+  occ.forEach(([x,y])=>{if(x>cur)libres.push([cur,x]);cur=Math.max(cur,y)});
+  if(cur<fin)libres.push([cur,fin]);
+ });
+ return libres.filter(([a,b])=>b-a>=15);
+}
+function agenda(){
+ let h=`<div class="card"><h3>Ajouter un rendez-vous</h3>
+ <input id="r_t" placeholder="Rendez-vous / réunion"><div class="row"><input type="date" id="r_d" value="${aujourd()}"><input type="time" id="r_a"><input type="time" id="r_b"></div>
+ <button class="b" onclick="addRdv()">Ajouter</button></div>`;
+ for(let i=0;i<7;i++){
+  const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d);
+  const plages=HOR[d.getDay()];
+  h+=`<div class="card"><h3>${JN[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</h3>`;
+  if(!plages.length){h+=`<div class="slot pause">Jour de repos</div></div>`;continue}
+  rdvDuJour(k).forEach(r=>h+=`<div class="slot rdv">📅 ${r.debut}-${r.fin} ${esc(r.t)} <a href="#" onclick="supRdv(${r.id});return false">✕</a></div>`);
+  h+=`<div class="slot pause">🍽 Pause protégée 12:30-14:00</div>`;
+  creneauxLibres(k).forEach(([a,b])=>h+=`<div class="slot">🟢 Libre ${fm(a)}-${fm(b)} (${b-a} min)</div>`);
+  h+=`</div>`;
+ }
+ $("agenda").innerHTML=h;
+}
+function addRdv(){
+ if(!$("r_a").value||!$("r_b").value){alert("Indiquez début et fin");return}
+ S.rdv.push({id:S.nid++,t:$("r_t").value||"Rendez-vous",date:$("r_d").value,debut:$("r_a").value,fin:$("r_b").value});
+ save();programmerAlertes();rendu();
+}
+function supRdv(id){S.rdv=S.rdv.filter(r=>r.id!=id);save();rendu()}
+
+// ---------- Mails (analyse par collage ou par partage iOS) ----------
+const PRIO={fournisseur:/fournisseur|commande|livraison|facture|devis|bon de/i,client:/client|réclamation|retour|remboursement|satisfaction/i,equipe:/équipe|planning|congé|réunion|collègue|direction/i};
+const IGNORE=/newsletter|ne pas répondre|no-?reply|se désabonner|unsubscribe|notification automatique/i;
+function analyser(txt){
+ const r={ignore:IGNORE.test(txt),urgent:/urgent|urgence|asap|dès que possible|immédiat/i.test(txt),haute:/importance\s*:?\s*haute|priorité haute/i.test(txt),date:null,cat:"Administratif",type:"autre"};
+ const m1=txt.match(/(\d{1,2})[\/\.\-](\d{1,2})(?:[\/\.\-](\d{2,4}))?/);
+ const mois={janvier:1,février:2,fevrier:2,mars:3,avril:4,mai:5,juin:6,juillet:7,août:8,aout:8,septembre:9,octobre:10,novembre:11,décembre:12,decembre:12};
+ const m2=txt.match(/(\d{1,2})\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)(?:\s+(\d{4}))?/i);
+ const now=new Date();let J,M,A;
+ if(m2){J=+m2[1];M=mois[m2[2].toLowerCase()];A=m2[3]?+m2[3]:now.getFullYear()}
+ else if(m1){J=+m1[1];M=+m1[2];A=m1[3]?(+m1[3]<100?2000+ +m1[3]:+m1[3]):now.getFullYear()}
+ if(J&&M&&J<=31&&M<=12){let d=new Date(A,M-1,J);if(!m2&&!(m1&&m1[3])&&d<now)d=new Date(A+1,M-1,J);r.date=ymd(d)}
+ if(/demain/i.test(txt)){const d=new Date();d.setDate(d.getDate()+1);r.date=ymd(d)}
+ if(/aujourd'hui|ce jour/i.test(txt))r.date=aujourd();
+ if(PRIO.fournisseur.test(txt)){r.type="fournisseur";r.cat="Fournisseurs"}
+ else if(PRIO.client.test(txt)){r.type="client";r.cat="Clients"}
+ else if(PRIO.equipe.test(txt)){r.type="équipe"}
+ r.score=(r.urgent?3:0)+(r.haute?3:0)+(r.date?2:0)+(r.type!="autre"?1:0);
+ return r;
+}
+function mails(){
+ const h=`<div class="card"><h3>Analyser un mail</h3>
+ <p class="m">Dans Outlook : Partager > « Mail vers Émeraude », ou copiez l'objet et le texte utile puis collez ici. Rien n'est envoyé, tout reste sur votre iPhone.</p>
+ <input id="m_o" placeholder="Objet du mail"><textarea id="m_t" rows="6" placeholder="Collez le texte du mail ici"></textarea>
+ <div class="row"><button class="b s" onclick="coller()">📋 Coller</button><button class="b" onclick="lancerAnalyse()">Analyser</button></div>
+ <div id="m_res"></div></div>
+ <div class="card"><h3>Mails urgents signalés</h3>${S.taches.filter(t=>t.urgent&&t.statut!="fait").map(tacheHTML).join("")||'<span class="m">Aucun.</span>'}</div>`;
+ $("mails").innerHTML=h;
+}
+async function coller(){try{$("m_t").value=await navigator.clipboard.readText()}catch(e){alert("Collez avec un appui long dans la zone de texte.")}}
+function lancerAnalyse(){
+ const obj=$("m_o").value,txt=obj+"\n"+$("m_t").value;
+ if(!txt.trim())return;
+ const r=analyser(txt);
+ if(r.ignore){$("m_res").innerHTML=`<div class="slot pause">Mail probablement automatique ou newsletter : ignoré.</div>`;return}
+ const p=r.score>=5?1:r.score>=3?2:3;
+ window._pre={t:obj||"Mail à traiter",c:r.cat,p,ech:r.date||"",urgent:r.urgent||r.haute,notes:$("m_t").value.slice(0,300)};
+ $("m_res").innerHTML=`<div class="slot">Priorité proposée : <b>${PRI[p]}</b> · Type : ${r.type}${r.urgent||r.haute?' · <span class="tag urg">URGENT</span>':""}${r.date?" · Échéance détectée : "+r.date.split("-").reverse().join("/"):""}</div>
+ <button class="b" onclick="ouvrirTache(0,window._pre)">Créer la tâche (je valide)</button>`;
+}
+
+// ---------- Accueil ----------
+function accueil(){
+ const j=aujourd(),now=new Date(),dj=now.getDay();
+ const dues=S.taches.filter(t=>t.statut!="fait"&&t.ech&&t.ech<=j).sort(triT);
+ const urg=S.taches.filter(t=>t.statut!="fait"&&t.urgent);
+ const rdv=S.rdv.filter(r=>r.date>j||(r.date==j&&hm(r.fin)>now.getHours()*60+now.getMinutes())).sort((a,b)=>(a.date+a.debut)<(b.date+b.debut)?-1:1)[0];
+ let h="";
+ if(!HOR[dj].length)h+=`<div class="card"><h3>Jour de repos</h3>Bon repos ! Seules les tâches urgentes sont rappelées.</div>`;
+ if(dj==4||dj==5)h+=`<div class="card"><h3>Ouverture</h3>Le magasin ouvre à 8h30 : pensez à prévenir l'équipe de l'ouverture avant votre arrivée à 9h30.</div>`;
+ const rec=RECUR.filter(r=>(r.f=="mensuel"?now.getDate()==r.jourMois:r.jours.includes(dj)));
+ h+=`<div class="card"><h3>Habitudes du jour</h3>${rec.map((r,i)=>{const k=j+"|"+r.t;return `<div class="task"><input type="checkbox" ${S.recFaits[k]?"checked":""} onchange="togRec('${k.replace(/'/g,"\\'")}')"><div class="tt">${r.t} <span class="tag">${r.c}</span> ${r.h||""}</div></div>`}).join("")||"Rien de prévu."}</div>`;
+ h+=`<div class="card"><h3>Tâches du jour / en retard</h3>${dues.map(tacheHTML).join("")||"Aucune tâche à échéance."}</div>`;
+ h+=`<div class="card"><h3>Mails urgents</h3>${urg.map(tacheHTML).join("")||'<span class="m">Aucun.</span>'}</div>`;
+ h+=`<div class="card"><h3>Prochain rendez-vous</h3>${rdv?`📅 ${rdv.date.split("-").reverse().join("/")} ${rdv.debut}-${rdv.fin} · ${esc(rdv.t)}`:"Aucun."}</div>`;
+ const rea=S.taches.filter(t=>t.c=="Fournisseurs"&&t.statut!="fait").slice(0,5);
+ h+=`<div class="card"><h3>Rappels de réassort</h3>${rea.map(tacheHTML).join("")||'<span class="m">Aucun.</span>'}</div>`;
+ const lib=creneauxLibres(j).filter(([a,b])=>b>now.getHours()*60+now.getMinutes());
+ h+=`<div class="card"><h3>Créneaux libres aujourd'hui</h3>${lib.map(([a,b])=>`<div class="slot">🟢 ${fm(a)}-${fm(b)}</div>`).join("")||"Aucun."}</div>`;
+ if(dj==6||dj==5)h+=`<div class="card"><h3>Fin de semaine</h3>${S.taches.filter(t=>t.statut!="fait").length} tâche(s) ouverte(s). Pensez au bilan et à préparer lundi.</div>`;
+ $("accueil").innerHTML=h;
+}
+function togRec(k){S.recFaits[k]=!S.recFaits[k];save()}
+
+// ---------- Réglages ----------
+function reglages(){
+ $("reglages").innerHTML=`<div class="card"><h3>Alertes sur iPhone (ntfy)</h3>
+ <p class="m">Installez l'app ntfy (App Store), abonnez-vous au même sujet secret que celui saisi ici. Sujet actuel : <b>${esc(sujetNtfy())||"non configuré"}</b></p>
+ <p class="m">Ne mettez jamais de nom de client, de montant ou de donnée RH dans le titre d'une tâche.</p>
+ <button class="b" onclick="reglagesNtfy()">Configurer le sujet</button></div>
+ <div class="card"><h3>Notifications dans l'application</h3>
+ <p class="m">Complément des alertes ntfy, une fois l'app ajoutée à l'écran d'accueil (iOS 16.4 ou plus).</p>
+ <button class="b" onclick="notif()">Activer les notifications</button></div>
+ <div class="card"><h3>Sauvegarde</h3>
+ <button class="b s" onclick="exporter()">Exporter mes données</button>
+ <input type="file" id="imp" accept=".json" onchange="importer(this)"></div>`;
+}
+function notif(){Notification.requestPermission().then(p=>alert(p=="granted"?"Notifications activées":"Refusées"))}
+function exporter(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="emeraude-sauvegarde.json";a.click()}
+function importer(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{S=JSON.parse(r.result);save();rendu()};r.readAsText(f)}
+
+// ---------- Alertes pendant que l'app est ouverte ----------
+function verifierAlertes(){
+ if(!("Notification" in window)||Notification.permission!="granted")return;
+ const now=new Date(),k=ymd(now),m=now.getHours()*60+now.getMinutes();
+ if(!HOR[now.getDay()].length)return;
+ S.taches.forEach(t=>{
+  if(t.statut=="fait")return;
+  if(t.rappel&&!t.notifR&&new Date(t.rappel)<=now){new Notification("⏰ "+t.t);t.notifR=true;save()}
+  if(t.ech==k&&t.heure&&!t.notifE&&hm(t.heure)-m<=30&&hm(t.heure)>=m){new Notification("Échéance : "+t.t,{body:"à "+t.heure});t.notifE=true;save()}
+ });
+ S.rdv.forEach(r=>{if(r.date==k&&!r.notif&&hm(r.debut)-m<=15&&hm(r.debut)>=m){new Notification("📅 "+r.t,{body:"à "+r.debut});r.notif=true;save()}});
+}
+setInterval(verifierAlertes,60000);
+
+// ---------- Alertes push via ntfy (programmées à l'avance) ----------
+function sujetNtfy(){return localStorage.getItem("ntfy")||""}
+async function pousser(titre,message,quand){
+ const s=sujetNtfy();if(!s)return;
+ const headers={"Title":encodeURIComponent(titre)};
+ if(quand&&quand>Date.now()+5000)headers["Delay"]=String(Math.floor(quand/1000));
+ try{await fetch("https://ntfy.sh/"+encodeURIComponent(s),{method:"POST",body:message||" ",headers})}catch(e){}
+}
+function programmerAlertes(){
+ if(!sujetNtfy())return;
+ const now=Date.now();
+ S.taches.forEach(t=>{
+  if(t.statut=="fait")return;
+  if(t.rappel&&!t.pushR){pousser("Rappel : "+t.t,t.c,new Date(t.rappel).getTime());t.pushR=true}
+  if(t.ech&&t.heure&&!t.pushE){pousser("Échéance dans 30 min : "+t.t,t.c,new Date(t.ech+"T"+t.heure).getTime()-30*60000);t.pushE=true}
+  if(t.ech&&!t.heure&&!t.pushJ){pousser("Échéance aujourd'hui : "+t.t,t.c,new Date(t.ech+"T08:30").getTime());t.pushJ=true}
+  if(t.urgent&&!t.pushU){pousser("URGENT : "+t.t,t.c,now);t.pushU=true}
+ });
+ S.rdv.forEach(r=>{if(!r.pushD){pousser("Rendez-vous : "+r.t,"à "+r.debut,new Date(r.date+"T"+r.debut).getTime()-15*60000);r.pushD=true}});
+ save();
+}
+// récapitulatif du matin à 8h00 pour les 7 prochains jours (hors mardi)
+function programmerRecap(){
+ if(!sujetNtfy())return;
+ const aj=aujourd();if(localStorage.getItem("recapProg")==aj)return;
+ for(let i=0;i<7;i++){
+  const d=new Date();d.setDate(d.getDate()+i);
+  if(!HOR[d.getDay()].length)continue;
+  const k=ymd(d);
+  const n=S.taches.filter(t=>t.statut!="fait"&&t.ech&&t.ech<=k).length;
+  const u=S.taches.filter(t=>t.statut!="fait"&&t.urgent).length;
+  pousser("Récap du matin",n+" tâche(s) à traiter, "+u+" urgent(s).",new Date(k+"T08:00").getTime());
+ }
+ localStorage.setItem("recapProg",aj);
+}
+function reglagesNtfy(){
+ const s=prompt("Nom du sujet ntfy (long et secret) :",sujetNtfy());
+ if(s!==null){
+  localStorage.setItem("ntfy",s.trim());
+  localStorage.removeItem("recapProg");
+  pousser("Test","Alertes activées",Date.now());
+  programmerAlertes();programmerRecap();rendu();
+  alert("Alerte de test envoyée");
+ }
+}
+
+// ---------- Démarrage ----------
+rendu();
+programmerAlertes();programmerRecap();
+
+// ---------- Réception d'un mail partagé via le raccourci iOS ----------
+(function(){
+ const p=new URLSearchParams(location.search).get("mail");
+ if(!p)return;
+ document.querySelectorAll(".tabs button,section").forEach(e=>e.classList.remove("on"));
+ document.querySelector('[data-s="mails"]').classList.add("on");
+ $("mails").classList.add("on");
+ $("m_o").value=p.split("\n")[0].slice(0,120);
+ $("m_t").value=p;
+ lancerAnalyse();
+ history.replaceState(null,"",location.pathname);
+})();
+</script>
+</body>
+</html>
