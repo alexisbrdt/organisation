@@ -90,7 +90,7 @@ const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+Stri
 const aujourd=()=>ymd(new Date());
 const hm=s=>{const[a,b]=s.split(":");return +a*60+ +b};
 const fm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&","<":"<",">":">",'"':"""}[c]));
+const esc=s=>(s||"").split("&").join("&"+"amp;").split("<").join("&"+"lt;").split(">").join("&"+"gt;").split('"').join("&"+"quot;");
 
 // ---------- Navigation ----------
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
